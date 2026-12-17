@@ -3,3 +3,13 @@
 @media(max-width:960px){.livery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{gap:20px}}
 @media(max-width:600px){.shell{padding-inline:18px}.nav{height:66px}.logo{font-size:18px;letter-spacing:.12em}.main{padding-top:22px}.sim-tabs{margin-bottom:20px}.sim-tabs button{padding:9px 17px;font-size:12px}.filters{gap:10px 16px}.filters button{font-size:11px;padding:7px 0 10px}.search-row{margin:16px 0 24px;gap:6px}.search-row input,.search-row select{font-size:12px;padding:10px}.livery-grid{grid-template-columns:1fr;gap:30px}.dialog{padding:24px 18px}.dialog h2{font-size:19px}.two-cols{grid-template-columns:1fr}.admin-row{flex-wrap:wrap}.admin-row .actions{width:100%;justify-content:flex-end}.admin-head h2{font-size:14px}.admin-tools{flex-wrap:wrap}.admin-tools input{flex-basis:100%}.cover span{opacity:1}.dialog-actions.spread{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Stable gallery controls: image loading or image aspect ratio never moves the arrows. */
+.gallery-stage{padding-inline:64px;min-height:0}
+.gallery-stage img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+.gallery-arrow{z-index:2;display:grid;place-items:center;width:48px;height:60px;padding:0;line-height:1;border:1px solid #ffffff30;border-radius:8px;background:#222d;touch-action:manipulation}
+.gallery-arrow.prev{left:4px}.gallery-arrow.next{right:4px}
+.gallery .close{z-index:3}
+#galleryLoading,#galleryError{text-align:center;color:#ccc;font-size:13px}
+.field-hint{font-size:12px;color:#777;line-height:1.4}
+@media(max-width:600px){.gallery{padding:8px}.gallery-stage{padding-inline:45px}.gallery-arrow{width:38px;height:52px;font-size:34px}.gallery-arrow.prev{left:0}.gallery-arrow.next{right:0}}

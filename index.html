@@ -32,7 +32,7 @@
 
 <dialog id="downloadDialog" class="dialog"><button class="close" data-close aria-label="Close">×</button><h2 data-t="downloadTitle">DOWNLOAD</h2><div class="rule"></div><h3 id="downloadName"></h3><div class="guide-section"><strong class="warning" data-t="warning">Warning</strong><p data-t="warningText"></p></div><div class="guide-section"><strong data-t="install">How to install</strong><div id="installBody" class="rich"></div></div><div id="downloadChanges" class="guide-section" hidden><strong data-t="changes">Changes</strong><p id="downloadChangesText"></p></div><a id="downloadLink" class="primary full" target="_blank" rel="noopener noreferrer" data-t="agree">Agree &amp; Download</a></dialog>
 
-<dialog id="galleryDialog" class="gallery"><button class="close" data-close aria-label="Close">×</button><div class="gallery-stage"><img id="galleryImage" alt=""><p id="galleryError" hidden data-t="imageError">Image unavailable</p><button id="galleryPrev" class="gallery-arrow prev" aria-label="Previous">‹</button><button id="galleryNext" class="gallery-arrow next" aria-label="Next">›</button></div><div class="gallery-info"><span id="galleryCount"></span><a id="galleryOriginal" target="_blank" rel="noopener noreferrer" data-t="originalImage">Open original</a></div></dialog>
+<dialog id="galleryDialog" class="gallery"><button class="close" data-close aria-label="Close">×</button><div class="gallery-stage"><img id="galleryImage" alt="" hidden><p id="galleryLoading" hidden data-t="loading">LOADING DATA...</p><p id="galleryError" hidden data-t="imageError">Image unavailable</p><button id="galleryPrev" class="gallery-arrow prev" aria-label="Previous">‹</button><button id="galleryNext" class="gallery-arrow next" aria-label="Next">›</button></div><div class="gallery-info"><span id="galleryCount"></span><a id="galleryOriginal" target="_blank" rel="noopener noreferrer" data-t="originalImage">Open original</a></div></dialog>
 
 <dialog id="loginDialog" class="dialog narrow"><button class="close" data-close aria-label="Close">×</button><h2 data-t="admin">Admin access</h2><form id="loginForm"><label><span data-t="email">Email</span><input id="adminEmail" type="email" autocomplete="username" required></label><label><span data-t="password">Password</span><input id="adminPassword" type="password" autocomplete="current-password" required></label><p id="loginError" class="error" role="alert"></p><button class="primary full" id="loginBtn" data-t="login">Login</button></form></dialog>
 
@@ -53,6 +53,7 @@
 <label><span data-t="screenshots">Screenshots (comma-separated URLs)</span><textarea id="upMoreLink" rows="3"></textarea></label><div class="upload-row"><input id="fileScreenshots" type="file" accept="image/*" multiple><span id="screenshotsStatus" role="status"></span></div>
 <label><span data-t="changes">Changes</span><textarea id="upChanges" rows="3"></textarea></label>
 <label class="check"><input id="upPublished" type="checkbox" checked><span data-t="public">Public</span></label>
+<p id="draftModeHint" class="field-hint" data-t="draftModeHint" hidden>Private drafts require strict administrator mode.</p>
 <p id="editError" class="error" role="alert"></p><button id="saveLivery" class="primary full" data-t="save">Save</button>
 </form></dialog>
 

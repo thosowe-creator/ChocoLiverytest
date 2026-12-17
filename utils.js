@@ -14,7 +14,27 @@ export function imageUrl(value,large=false){
   }
   return u;
 }
-export function galleryUrls(item){return [...new Set([item.image,...String(item.moreLink||'').split(',')].map(safeUrl).filter(Boolean))];}
+// Split only at a new URL/scheme, not at commas inside Cloudinary transformations.
+export function splitScreenshotLinks(value){
+  const raw=Array.isArray(value)?value.flatMap(splitScreenshotLinks):String(value??'').split(/(?:,\s*|\r?\n\s*)(?=(?:[a-z][a-z\d+.-]*:|\/\/))/i);
+  return raw.map(s=>String(s).trim()).filter(Boolean);
+}
+export function galleryUrls(item){
+  const shots=splitScreenshotLinks(item.moreLink).map(safeUrl).filter(Boolean);
+  // Match the original gallery: screenshots only; cover is a fallback, never a new slide.
+  const cover=safeUrl(item.image);
+  return [...new Set(shots.length?shots:cover?[cover]:[])];
+}
+export function isExternalAlbum(value){
+  const url=safeUrl(value);if(!url)return false;
+  const u=new URL(url);
+  return (u.hostname==='drive.google.com'&&(/\/folders(?:\/|$)/.test(u.pathname)))||
+    ['photos.google.com','photos.app.goo.gl','imgur.com','www.imgur.com'].includes(u.hostname)&&
+    (u.hostname!=='imgur.com'&&u.hostname!=='www.imgur.com'||/^\/(?:a|gallery)\//.test(u.pathname));
+}
+export function nextGalleryIndex(index,length,direction){
+  return length>0?((index+direction)%length+length)%length:0;
+}
 export function categoryOf(item){
   if(['pmdg738','fenixA320','fenixA321','ifly737max'].includes(item.category))return item.category;
   const s=(String(item.addon||'')+' '+String(item.type||'')).toLowerCase();

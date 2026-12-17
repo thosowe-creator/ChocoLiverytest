@@ -14,12 +14,13 @@ Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
 mock=r"""
 let data=[
-{id:'east',collection:'liveries',title:"Eastar Jet HL8764 <test>",addon:'iFly 737 MAX 8',category:'ifly737max',version:'v1.0',image:'https://example.test/cover.png',moreLink:'https://example.test/shot.png',link:'https://example.test/download',simulator:'msfs2024',createdAt:1700000000000,updatedAt:1700000000000},
+{id:'east',collection:'liveries',title:"Eastar Jet HL8764 <test>",addon:'iFly 737 MAX 8',category:'ifly737max',version:'v1.0',image:'https://example.test/cover.png',moreLink:'https://example.test/shot.png,https://example.test/shot2.png',link:'https://example.test/download',simulator:'msfs2024',createdAt:1700000000000,updatedAt:1700000000000},
 {id:'legacy',collection:'liveries',title:'Legacy Fenix',addon:'Fenix A320',type:'fenix',image:'https://example.test/cover.png',link:'https://example.test/download',createdAt:1600000000000},
 {id:'old',collection:'liveries',title:'Old PMDG',addon:'PMDG 737-800',category:'pmdg738',simulator:'msfs2020',image:'https://example.test/cover.png',link:'https://example.test/download',createdAt:1500000000000}
 ];
 let notice={siteNoticeEnabled:true,siteNoticeTitle:{en:'Welcome',ko:'환영'},siteNoticeBody:{en:'<strong>Notice</strong><img src=x onerror="window.BAD=true"><script>window.BAD=true</script>',ko:'안내'},siteNoticeVersion:9};let user=null;let watcher;
 window.mockState={calls:[],failSave:false,failLoad:false,get data(){return data},get notice(){return notice}};
+export const supportsDrafts=true;
 export async function listPublic(){if(window.mockState.failLoad)throw new Error('offline');return data.filter(x=>x.collection==='liveries');}
 export async function listAdmin(){return data.slice();}
 export async function isAdmin(u=user){return !!u;}
@@ -63,10 +64,12 @@ with sync_playwright() as p:
     expect(page.locator('#liveryGrid .card-title').first).to_contain_text('<test>')
     page.locator('#liveryGrid article[data-id=east] .cover').click()
     expect(page.locator('#galleryCount')).to_have_text('1 / 2')
+    expect(page.locator('#galleryOriginal')).to_have_attribute('href','https://example.test/shot.png')
     page.keyboard.press('ArrowRight');expect(page.locator('#galleryCount')).to_have_text('2 / 2')
     page.keyboard.press('Escape');expect(page.locator('#galleryDialog')).not_to_be_visible()
     page.locator('article[data-id=legacy] .cover').click()
     expect(page.locator('#galleryCount')).to_have_text('1 / 1')
+    expect(page.locator('#galleryOriginal')).to_have_attribute('href','https://example.test/cover.png')
     expect(page.locator('#galleryNext')).not_to_be_visible()
     page.keyboard.press('Escape')
     page.locator('article[data-id=east] .card-buttons button').first.click()

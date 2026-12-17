@@ -1,5 +1,5 @@
 import {dictionary} from './i18n.js';
-import {safeUrl,imageUrl,galleryUrls,categoryOf,simulatorOf,millis,updatedAt,matches,sortItems,sanitizeRich} from './utils.js';
+import {safeUrl,imageUrl,galleryUrls,splitScreenshotLinks,isExternalAlbum,nextGalleryIndex,categoryOf,simulatorOf,millis,updatedAt,matches,sortItems,sanitizeRich} from './utils.js';
 import {cloudinary} from './firebase-config.js';
 const $=id=>document.getElementById(id), $$=s=>[...document.querySelectorAll(s)];
 const storage={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -8,7 +8,7 @@ const state={lang:storage.get('chocoLang')==='ko'?'ko':'en',sim:'msfs2024',categ
 const t=k=>dictionary[state.lang][k]||k;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;};
 const button=(text,cls,fn)=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b;};
-let api,backendPromise,loadSeq=0,adminSeq=0,settingsSeq=0,authSeq=0,toastTimer,deleteTarget;
+let api,backendPromise,loadSeq=0,adminSeq=0,settingsSeq=0,authSeq=0,toastTimer,deleteTarget,galleryFrame=0,galleryRendered=null,galleryTitle="";
 function toast(message,error=false){const e=$('toast');(Array.from(document.querySelectorAll('dialog[open]')).at(-1)||document.body).append(e);e.textContent=message;e.className=error?'error':'';e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,4500);}
 const errText=e=>t('error')+(e?.message?' — '+e.message:'');
 function updateScroll(){document.body.classList.toggle('modal-open',!!document.querySelector('dialog[open]'));}
@@ -17,7 +17,7 @@ function canClose(id){return !(id==='editDialog'&&(state.uploads||state.saving)|
 function closeDialog(id,force=false){if(!force&&!canClose(id)){toast(t('busy'),true);return;}$(id).close();updateScroll();}
 $$('dialog').forEach(d=>{
  d.addEventListener('cancel',e=>{e.preventDefault();closeDialog(d.id);});
- d.addEventListener('close',()=>{if(d.contains($('toast')))document.body.append($('toast'));updateScroll();if(d.id==='noticeDialog'&&state.notice){
+ d.addEventListener('close',()=>{if(d.id==='galleryDialog'&&!d.open)resetGallery();if(d.contains($('toast')))document.body.append($('toast'));updateScroll();if(d.id==='noticeDialog'&&state.notice){
   const v=String(state.notice.siteNoticeVersion||0);session.set('siteNoticeSeenVersion',v);
   if($('noticeDismiss').checked)storage.set('siteNoticeDismissedVersion',v);
  }});
@@ -73,17 +73,48 @@ $('retry').onclick=loadPublic;
 function renderDownload(){const item=state.selected;if(!item)return;$('downloadName').textContent=item.title||'';$('installBody').innerHTML=sanitizeRich(item.installGuide?.[state.lang]||t(item.installType==='oc3'?'oc3':'manual'));$('downloadChanges').hidden=!item.changelog;$('downloadChangesText').textContent=item.changelog||'';}
 function openDownload(item){const url=safeUrl(item.link);if(!url){toast(t('linkUnavailable'),true);return;}state.selected=item;$('downloadLink').href=url;renderDownload();openDialog('downloadDialog');}
 $('downloadLink').onclick=()=>setTimeout(()=>closeDialog('downloadDialog'),0);
-function renderGallery(){if(!$('galleryDialog').open||!state.gallery.length)return;const url=state.gallery[state.index],img=$('galleryImage'),src=imageUrl(url,true);$('galleryCount').textContent=(state.index+1)+' / '+state.gallery.length;$('galleryOriginal').href=url;$('galleryPrev').hidden=$('galleryNext').hidden=state.gallery.length<2;if(img.getAttribute('src')!==src){$('galleryError').hidden=true;img.hidden=false;img.src=src;}}
-$('galleryImage').onerror=()=>{$('galleryImage').hidden=true;$('galleryError').hidden=false;};
-function openGallery(item){const urls=galleryUrls(item);if(!urls.length){toast(t('imageError'),true);return;}state.gallery=urls;state.index=0;$('galleryImage').alt=item.title||'';openDialog('galleryDialog');renderGallery();}
-function stepGallery(dir){state.index=(state.index+dir+state.gallery.length)%state.gallery.length;renderGallery();}
-$('galleryPrev').onclick=()=>stepGallery(-1);$('galleryNext').onclick=()=>stepGallery(1);
+function resetGallery(){
+ galleryFrame++;galleryRendered=null;galleryTitle='';state.gallery=[];state.index=0;
+ const image=$('galleryImage');image.hidden=true;image.removeAttribute('src');
+ $('galleryError').hidden=true;$('galleryLoading').hidden=true;
+}
+function renderGallery(){
+ if(!$('galleryDialog').open||!state.gallery.length)return;
+ const url=state.gallery[state.index],src=imageUrl(url,true);
+ $('galleryCount').textContent=(state.index+1)+' / '+state.gallery.length;
+ $('galleryOriginal').href=url;
+ $('galleryPrev').hidden=$('galleryNext').hidden=state.gallery.length<2;
+ if(galleryRendered===url)return;
+ galleryRendered=url;const frame=++galleryFrame;
+ const old=$('galleryImage'),image=new Image();
+ image.id='galleryImage';image.alt=galleryTitle;
+ image.referrerPolicy='no-referrer';image.decoding='async';image.hidden=true;
+ // Replace immediately so a previous aircraft's image or load event cannot persist.
+ old.replaceWith(image);$('galleryError').hidden=true;$('galleryLoading').hidden=false;
+ const current=()=>frame===galleryFrame&&$('galleryDialog').open&&$('galleryImage')===image;
+ image.onload=()=>{if(!current())return;$('galleryLoading').hidden=true;image.hidden=false;};
+ image.onerror=()=>{if(!current())return;$('galleryLoading').hidden=true;$('galleryError').hidden=false;};
+ if(src)image.src=src;else image.onerror();
+}
+function openGallery(item){
+ const urls=galleryUrls(item);
+ if(!urls.length){toast(t('imageError'),true);return;}
+ if(urls.length===1&&isExternalAlbum(urls[0])){window.open(urls[0],'_blank','noopener,noreferrer');return;}
+ resetGallery();state.gallery=urls;galleryTitle=String(item.title||'');
+ openDialog('galleryDialog');renderGallery();
+}
+function stepGallery(dir){
+ if(!$('galleryDialog').open||state.gallery.length<2)return;
+ state.index=nextGalleryIndex(state.index,state.gallery.length,dir);renderGallery();
+}
+$('galleryPrev').onclick=()=>stepGallery(-1);
+$('galleryNext').onclick=()=>stepGallery(1);
 $('galleryDialog').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepGallery(e.key==='ArrowLeft'?-1:1);}});
 function renderNotice(){if(!state.notice)return;const n=state.notice;$('noticeTitle').textContent=n.siteNoticeTitle?.[state.lang]||t('notice');$('noticeBody').innerHTML=sanitizeRich(n.siteNoticeBody?.[state.lang]||'');}
 async function initNotice(){try{const db=await getApi();state.notice=await db.getNotice();const n=state.notice,v=String(n.siteNoticeVersion||0);if(n.siteNoticeEnabled&&storage.get('siteNoticeDismissedVersion')!==v&&session.get('siteNoticeSeenVersion')!==v&&(n.siteNoticeTitle?.[state.lang]||n.siteNoticeBody?.[state.lang])&&!document.querySelector('dialog[open]')){renderNotice();$('noticeDismiss').checked=false;openDialog('noticeDialog');}}catch(e){console.warn('Notice unavailable',e);}}
 async function handleAuth(user){const seq=++authSeq;try{const yes=user?await api.isAdmin(user):false;if(seq!==authSeq)return;state.adminOK=yes;}catch(e){if(seq!==authSeq)return;state.adminOK=false;}if(!state.adminOK){for(const id of ['deleteDialog','editDialog','adminDialog'])if($(id).open)closeDialog(id,true);state.admin=[];}}
 $('adminAccess').onclick=async()=>{try{await getApi();if(state.adminOK)openAdmin();else{$('loginError').textContent='';openDialog('loginDialog');}}catch(e){toast(t('backendFailed'),true);}};
-$('loginForm').onsubmit=async e=>{e.preventDefault();const btn=$('loginBtn');if(btn.disabled)return;btn.disabled=true;$('loginError').textContent='';try{const db=await getApi();await db.login($('adminEmail').value.trim(),$('adminPassword').value);state.adminOK=true;$('adminPassword').value='';closeDialog('loginDialog',true);openAdmin();}catch(e){$('loginError').textContent=errText(e);}finally{btn.disabled=false;}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();const btn=$('loginBtn');if(btn.disabled)return;btn.disabled=true;$('loginError').textContent='';try{const db=await getApi();await db.login($('adminEmail').value.trim(),$('adminPassword').value);authSeq++;state.adminOK=true;$('adminPassword').value='';closeDialog('loginDialog',true);openAdmin();}catch(e){$('loginError').textContent=errText(e);}finally{btn.disabled=false;}};
 $('logout').onclick=async()=>{try{await api.logout();state.adminOK=false;closeDialog('adminDialog',true);}catch(e){toast(errText(e),true);}};
 function openAdmin(){openDialog('adminDialog');selectTab('liveries');}
 function selectTab(tab){state.tab=tab;$$('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('adminLiveries').hidden=tab!=='liveries';$('adminSettings').hidden=tab!=='settings';if(tab==='liveries')loadAdmin();else loadSettings();}
@@ -111,13 +142,13 @@ function openEdit(item=null){
  const inferred=item?categoryOf(item):'pmdg738';
  if(inferred==='unknown'){const option=el('option','',item.category||t('unknownCategory'));option.value='unknown';option.dataset.legacy='true';categorySelect.append(option);}
  categorySelect.value=inferred;
- $('upPublished').checked=item?.collection!=='liveryDrafts';state.guideType=item?.installType==='oc3'?'oc3':'manual';$('upInstallType').value=state.guideType;
+ $('upPublished').checked=item?.collection!=='liveryDrafts';$('upPublished').disabled=!api.supportsDrafts;$('draftModeHint').hidden=!!api.supportsDrafts;state.guideType=item?.installType==='oc3'?'oc3':'manual';$('upInstallType').value=state.guideType;
  state.guideDrafts={manual:defaultGuides('manual'),oc3:defaultGuides('oc3')};state.guideDrafts[state.guideType]={...state.guideDrafts[state.guideType],...(item?.installGuide||{})};writeGuides(state.guideDrafts[state.guideType]);
  for(const id of ['editError','mainImgStatus','screenshotsStatus'])$(id).textContent='';updateEditButton();openDialog('editDialog');
 }
 $('newLivery').onclick=()=>openEdit();
 $('editForm').onsubmit=async e=>{e.preventDefault();if(state.uploads||state.saving||!state.adminOK)return;
- const v=id=>$(id).value.trim(),category=v('upCategory'),type=category.startsWith('pmdg')?'pmdg':category.startsWith('ifly')?'ifly':'fenix',links=v('upMoreLink').split(',').map(s=>s.trim()).filter(Boolean);
+ const v=id=>$(id).value.trim(),category=v('upCategory'),type=category.startsWith('pmdg')?'pmdg':category.startsWith('ifly')?'ifly':'fenix',links=splitScreenshotLinks(v('upMoreLink'));
  const payload={title:v('upTitle'),addon:v('upAddon'),category:category==='unknown'?(state.editing?.category||'unknown'):category,type:category==='unknown'?(state.editing?.type||'unknown'):type,version:v('upVersion')||'v1.0',airline:v('upAirline'),registration:v('upReg').toUpperCase(),link:v('upLink'),image:v('upImage'),moreLink:links.join(','),simulator:v('upSim'),installType:v('upInstallType'),installGuide:readGuides(),changelog:v('upChanges')};
  if(!payload.title||!payload.addon||![payload.link,payload.image,...links].every(safeUrl)){$('editError').textContent=t('invalid');return;}
  const previous=state.editing;state.saving=true;updateEditButton();$('editError').textContent='';

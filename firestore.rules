@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null &&
+        (request.auth.token.get('admin', false) == true ||
+         (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true));
+    }
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    match /liveries/{id} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /liveryDrafts/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /settings/site {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // Read-only notice migration compatibility. Remove after settings/site is created.
+    match /settings/request {
+      allow get: if true;
+      allow list, write: if false;
+    }
+    match /requests/{id} {
+      allow read, write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
